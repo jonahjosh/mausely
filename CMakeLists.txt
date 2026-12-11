@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.24)
-project(mausely VERSION 0.1.0 LANGUAGES C CXX)
+project(mausely VERSION 0.2.0 LANGUAGES C CXX)
 
 if(NOT WIN32)
   message(FATAL_ERROR "Mausely is a Windows application")
@@ -21,14 +21,23 @@ include(cmake/Assets.cmake)
 # Common Windows / warning settings for our own targets.
 add_library(mausely_options INTERFACE)
 target_compile_definitions(mausely_options INTERFACE
-  UNICODE _UNICODE WIN32_LEAN_AND_MEAN NOMINMAX _WIN32_WINNT=0x0A00 WINVER=0x0A00)
+  UNICODE _UNICODE WIN32_LEAN_AND_MEAN NOMINMAX _WIN32_WINNT=0x0A00 WINVER=0x0A00
+  MAUSELY_VERSION="${PROJECT_VERSION}")
 if(MSVC)
-  target_compile_options(mausely_options INTERFACE /W4 /permissive- /utf-8)
+  target_compile_options(mausely_options INTERFACE
+    /W4 /permissive- /utf-8 $<$<CONFIG:Release>:/Gy>)
   target_compile_definitions(mausely_options INTERFACE _CRT_SECURE_NO_WARNINGS)
+  # Drop unreferenced code/data so the portable exe stays small.
+  target_link_options(mausely_options INTERFACE
+    $<$<CONFIG:Release>:/OPT:REF> $<$<CONFIG:Release>:/OPT:ICF>)
 else()
-  target_compile_options(mausely_options INTERFACE -Wall -Wextra -Wno-missing-field-initializers)
+  target_compile_options(mausely_options INTERFACE
+    -Wall -Wextra -Wno-missing-field-initializers
+    $<$<CONFIG:Release>:-ffunction-sections>
+    $<$<CONFIG:Release>:-fdata-sections>)
   # Self-contained executables: no libstdc++/libgcc/winpthread DLLs to ship.
-  target_link_options(mausely_options INTERFACE -static $<$<CONFIG:Release>:-s>)
+  target_link_options(mausely_options INTERFACE
+    -static $<$<CONFIG:Release>:-s> $<$<CONFIG:Release>:-Wl,--gc-sections>)
 endif()
 
 # Everything except the window/dashboard: testable without a UI.

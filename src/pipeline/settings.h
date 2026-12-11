@@ -11,8 +11,8 @@ namespace mausely {
 struct Settings {
     // Camera
     int cameraIndex = 0;
-    int captureWidth = 1280;
-    int captureHeight = 720;
+    int captureWidth = 640;   // the hand models only need 192/224 px
+    int captureHeight = 480;
     int captureFps = 30;
     bool mirror = true;
 

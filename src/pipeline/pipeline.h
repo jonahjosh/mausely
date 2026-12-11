@@ -83,7 +83,11 @@ public:
 
     // Loads models from `modelDir` and starts the threads. The factory is
     // called on the capture thread (with COM initialised) and again to reconnect.
+    // Blocking: used by benchmarks and tests.
     bool start(const Settings& settings, const std::wstring& modelDir, SourceFactory factory, std::string* error);
+    // Non-blocking: the dashboard stays responsive while the (occasionally slow)
+    // ONNX sessions are created on a loader thread.
+    void startAsync(const Settings& settings, const std::wstring& modelDir, SourceFactory factory);
     void stop();
 
     // Copies the latest state; moves out the metrics gathered since the last call.
@@ -99,9 +103,10 @@ public:
     void stopRecording() { stopRecordingRequest_ = true; }
 
 private:
+    bool startBlocking(const Settings& settings, const std::wstring& modelDir, SourceFactory factory, std::string* error);
     void captureLoop();
     void processLoop();
-    void processFrame(const Frame& f);
+    void processFrame(Frame& f);
     void applyPending();
 
     // Models and state used only by the processing thread.
@@ -115,16 +120,20 @@ private:
     Settings settings_;
     int framesWithoutHand_ = 0;
     bool dryRun_ = false;
+    std::wstring lastRecordingPath_;
 
     SourceFactory factory_;
     Settings captureSettings_;  // copy for the capture thread (camera choice is fixed per start())
-    std::thread captureThread_, processThread_;
+    std::thread captureThread_, processThread_, loaderThread_;
     std::atomic<bool> running_{false};
 
-    // Capture -> processing hand-off (latest frame wins).
+    // Capture -> processing hand-off (latest frame wins). freeFrame_ recycles
+    // buffers after the processing thread moves a frame into the snapshot, so
+    // the hot path does not allocate a full frame every tick.
     std::mutex frameMutex_;
     std::condition_variable frameCv_;
     Frame pending_;
+    Frame freeFrame_;
     bool hasPending_ = false;
     std::atomic<uint64_t> dropped_{0};
 

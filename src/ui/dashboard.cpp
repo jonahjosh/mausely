@@ -126,7 +126,7 @@ void Dashboard::ingest(const FrameMetrics& m) {
 
 void Dashboard::updateCpu() {
     int64_t now = Clock::nowUs();
-    if (now - cpuLastWallUs_ < 1'000'000) return;
+    if (now - cpuLastWallUs_ < 500'000) return;  // 2 Hz is plenty for a slowly moving number
     FILETIME c, e, k, u;
     if (!GetProcessTimes(GetCurrentProcess(), &c, &e, &k, &u)) return;
     auto toUs = [](FILETIME f) { return ((static_cast<uint64_t>(f.dwHighDateTime) << 32) | f.dwLowDateTime) / 10; };
@@ -144,7 +144,7 @@ void Dashboard::updateCpu() {
 void Dashboard::update(D3dWindow& win) {
     pipeline_.snapshot(snap_);
     for (const FrameMetrics& m : snap_.metrics) ingest(m);
-    if (snap_.newFrame && !snap_.frame.empty())
+    if (snap_.newFrame && !snap_.frame.empty() && !win.isMinimized() && !win.isOccluded())
         camTex_.update(win.device(), win.context(), snap_.frame.bgra.data(), snap_.frame.width, snap_.frame.height);
     updateCpu();
     if (saveDirty_ && Clock::nowUs() - lastSaveRequestUs_ > 500'000) {
@@ -532,12 +532,12 @@ void Dashboard::drawSettings() {
     ImGui::SeparatorText("Camera (applies on restart)");
     if (!camerasListed_) {
         cameras_ = enumerateCameras();
+        cameraNames_.clear();
+        for (auto& c : cameras_) cameraNames_.push_back(c.name.c_str());
+        if (cameraNames_.empty()) cameraNames_.push_back("(no camera found)");
         camerasListed_ = true;
     }
-    std::vector<const char*> names;
-    for (auto& c : cameras_) names.push_back(c.name.c_str());
-    if (names.empty()) names.push_back("(no camera found)");
-    ImGui::Combo("Device", &settings_.cameraIndex, names.data(), static_cast<int>(names.size()));
+    ImGui::Combo("Device", &settings_.cameraIndex, cameraNames_.data(), static_cast<int>(cameraNames_.size()));
     const char* res[] = {"640 x 480", "1280 x 720"};
     int ri = settings_.captureWidth >= 1280 ? 1 : 0;
     if (ImGui::Combo("Resolution", &ri, res, 2)) {
@@ -563,7 +563,8 @@ void Dashboard::drawRecorder() {
         "Record your own hand to fine-tune the gesture AI. Pick a gesture, press Record, hold the pose "
         "(move and rotate your hand a little) until the countdown ends. A minute per gesture helps a lot.");
     ImGui::Spacing();
-    const char* labels[] = {"MOVE (open / relaxed hand)", "PINCH_INDEX", "PINCH_MIDDLE", "SCROLL (V sign)", "FIST"};
+    static const char* const labels[] = {"MOVE (open / relaxed hand)", "PINCH_INDEX", "PINCH_MIDDLE",
+                                         "SCROLL (V sign)", "FIST"};
     ImGui::Combo("Gesture", &recordLabel_, labels, IM_ARRAYSIZE(labels));
     ImGui::SliderFloat("Delay (s)", &recordDelay_, 0.f, 10.f, "%.0f");
     ImGui::SliderFloat("Duration (s)", &recordSeconds_, 2.f, 60.f, "%.0f");

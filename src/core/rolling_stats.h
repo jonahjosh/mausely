@@ -9,7 +9,7 @@ namespace mausely {
 // Fixed-size window of samples with exact mean / percentile / max.
 class RollingStats {
 public:
-    explicit RollingStats(size_t capacity = 300) : buf_(capacity) {}
+    explicit RollingStats(size_t capacity = 300) : buf_(capacity) { scratch_.reserve(capacity); }
 
     void push(double v) {
         buf_[head_] = v;
@@ -38,15 +38,16 @@ public:
         return m;
     }
 
-    // p in [0, 100]; nearest-rank percentile.
+    // p in [0, 100]; nearest-rank percentile. Reuses a scratch buffer so the
+    // dashboard can call this every frame without allocating.
     double percentile(double p) const {
         if (!count_) return 0.0;
-        std::vector<double> v(count_);
-        for (size_t i = 0; i < count_; ++i) v[i] = at(i);
+        scratch_.resize(count_);
+        for (size_t i = 0; i < count_; ++i) scratch_[i] = at(i);
         size_t k = static_cast<size_t>(p / 100.0 * static_cast<double>(count_ - 1) + 0.5);
         k = std::min(k, count_ - 1);
-        std::nth_element(v.begin(), v.begin() + static_cast<std::ptrdiff_t>(k), v.end());
-        return v[k];
+        std::nth_element(scratch_.begin(), scratch_.begin() + static_cast<std::ptrdiff_t>(k), scratch_.end());
+        return scratch_[k];
     }
 
     // i = 0 is the oldest sample still in the window.
@@ -57,6 +58,7 @@ public:
 
 private:
     std::vector<double> buf_;
+    mutable std::vector<double> scratch_;
     size_t head_ = 0;
     size_t count_ = 0;
 };

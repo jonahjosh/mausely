@@ -72,7 +72,8 @@ bool HandLandmarker::load(const std::wstring& modelPath, int threads, std::strin
 bool HandLandmarker::run(const Frame& frame, const RotatedRect& roi, HandLandmarks& out) {
     if (!model_.loaded() || frame.empty() || roi.size < 8.f) return false;
     cropToTensor(frame, roi, kInputSize, input_.data());
-    if (!model_.run({input_.data()}, {{1, kInputSize, kInputSize, 3}}, outputs_, &lastError_)) return false;
+    static constexpr int64_t kShape[] = {1, kInputSize, kInputSize, 3};
+    if (!model_.run1(input_.data(), kShape, 4, outputs_, &lastError_)) return false;
 
     const float* lm = outputs_[idxLandmarks_].data.data();
     const float* world = outputs_[idxWorld_].data.data();

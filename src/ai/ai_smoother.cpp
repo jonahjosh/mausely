@@ -31,7 +31,8 @@ Vec2 AiSmoother::filter(Vec2 p, double fps, float predictStrength) {
     }
     input_[kWindow * 2] = static_cast<float>(std::clamp(fps, 10.0, 60.0) / 30.0);
 
-    if (!model_.run({input_.data()}, {{1, kWindow * 2 + 1}}, out_, &lastError_)) return p;
+    static constexpr int64_t kShape[] = {1, kWindow * 2 + 1};
+    if (!model_.run1(input_.data(), kShape, 2, out_, &lastError_)) return p;
     const float* o = out_[0].data.data();
     float s = std::clamp(predictStrength, 0.f, 1.f);
     float dx = o[0] + s * (o[2] - o[0]);

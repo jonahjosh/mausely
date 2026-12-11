@@ -9,6 +9,7 @@ struct OrtApi;
 struct OrtEnv;
 struct OrtSession;
 struct OrtMemoryInfo;
+struct OrtValue;
 
 namespace mausely {
 
@@ -58,17 +59,23 @@ public:
     int outputIndex(const std::string& name) const;
 
     // Runs with one pointer per model input (shapes given explicitly); fills
-    // every model output in declaration order.
+    // every model output in declaration order. Kept for tests and multi-input
+    // models; the hot path uses run1() to avoid per-frame vector allocations.
     bool run(const std::vector<const float*>& inputData,
              const std::vector<std::vector<int64_t>>& inputShapes,
              std::vector<Tensor>& outputs,
              std::string* error);
+    // Fast path for the single-input models used by the app.
+    bool run1(const float* input, const int64_t* shape, size_t rank, std::vector<Tensor>& outputs,
+              std::string* error);
 
     // Custom metadata value stored in the model (empty if absent).
     std::string metadata(const std::string& key) const;
 
 private:
     bool loadSession(const std::wstring& path, int intraOpThreads, std::string* error);
+    bool runImpl(const float* const* inputData, const int64_t* const* inputShapes, const size_t* ranks,
+                 size_t inputCount, std::vector<Tensor>& outputs, std::string* error);
     void release();
 
     OrtSession* session_ = nullptr;
@@ -77,6 +84,9 @@ private:
     std::vector<TensorInfo> outputs_;
     std::vector<const char*> inputNames_;
     std::vector<const char*> outputNames_;
+    // Reused between Run() calls; one OrtModel is only used by one thread.
+    std::vector<OrtValue*> inValues_;
+    std::vector<OrtValue*> outValues_;
 };
 
 }  // namespace mausely

@@ -201,14 +201,19 @@ bool MfCamera::read(Frame& out, std::string* error) {
         }
         if (!sample) continue;  // stream tick / format change without data
 
+        // Prefer the sample's own buffer: ConvertToContiguousBuffer may copy
+        // the whole frame when the camera already delivers an IMF2DBuffer.
         IMFMediaBuffer* buf = nullptr;
-        hr = sample->ConvertToContiguousBuffer(&buf);
-        if (FAILED(hr)) {
+        hr = sample->GetBufferByIndex(0, &buf);
+        if (FAILED(hr) || !buf) hr = sample->ConvertToContiguousBuffer(&buf);
+        if (FAILED(hr) || !buf) {
             safeRelease(sample);
             continue;
         }
+
         out.resize(width_, height_);
         const size_t rowBytes = static_cast<size_t>(width_) * 4;
+        bool copied = false;
         IMF2DBuffer* buf2d = nullptr;
         BYTE* scan0 = nullptr;
         LONG pitch = 0;
@@ -216,21 +221,33 @@ bool MfCamera::read(Frame& out, std::string* error) {
             for (int y = 0; y < height_; ++y)
                 std::memcpy(out.bgra.data() + y * rowBytes, scan0 + static_cast<ptrdiff_t>(y) * pitch, rowBytes);
             buf2d->Unlock2D();
-        } else {
-            BYTE* data = nullptr;
-            DWORD maxLen = 0, curLen = 0;
-            if (SUCCEEDED(buf->Lock(&data, &maxLen, &curLen))) {
-                LONG p = stride_ ? stride_ : static_cast<LONG>(rowBytes);
-                BYTE* first = p < 0 ? data + static_cast<size_t>(height_ - 1) * static_cast<size_t>(-p) : data;
-                if (curLen >= static_cast<DWORD>(std::labs(p)) * static_cast<DWORD>(height_))
-                    for (int y = 0; y < height_; ++y)
-                        std::memcpy(out.bgra.data() + y * rowBytes, first + static_cast<ptrdiff_t>(y) * p, rowBytes);
-                buf->Unlock();
-            }
+            copied = true;
         }
         safeRelease(buf2d);
+        if (!copied) {
+            IMFMediaBuffer* contiguous = nullptr;
+            if (SUCCEEDED(sample->ConvertToContiguousBuffer(&contiguous))) {
+                BYTE* data = nullptr;
+                DWORD maxLen = 0, curLen = 0;
+                if (SUCCEEDED(contiguous->Lock(&data, &maxLen, &curLen))) {
+                    LONG p = stride_ ? stride_ : static_cast<LONG>(rowBytes);
+                    BYTE* first = p < 0 ? data + static_cast<size_t>(height_ - 1) * static_cast<size_t>(-p) : data;
+                    if (curLen >= static_cast<DWORD>(std::labs(p)) * static_cast<DWORD>(height_)) {
+                        for (int y = 0; y < height_; ++y)
+                            std::memcpy(out.bgra.data() + y * rowBytes, first + static_cast<ptrdiff_t>(y) * p, rowBytes);
+                        copied = true;
+                    }
+                    contiguous->Unlock();
+                }
+                safeRelease(contiguous);
+            }
+        }
         safeRelease(buf);
         safeRelease(sample);
+        if (!copied) {
+            if (error) *error = "The camera returned an unreadable pixel buffer";
+            return false;
+        }
         out.arrivalUs = Clock::nowUs();
         out.index = counter_++;
         return true;

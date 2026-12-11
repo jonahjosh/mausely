@@ -17,6 +17,7 @@ jobs:
   gcc:
     name: Windows · GCC (w64devkit)
     runs-on: windows-2022
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
       - uses: actions/cache@v4
@@ -52,10 +53,13 @@ jobs:
             build/bin/mausely.exe
             build/bin/onnxruntime.dll
             build/bin/models/
+          if-no-files-found: error
+          retention-days: 7
 
   msvc:
     name: Windows · MSVC 2022
     runs-on: windows-2022
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
       - uses: actions/cache@v4
@@ -77,6 +81,7 @@ jobs:
   python:
     name: Training pipeline · Python
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     defaults:
       run:
         working-directory: training

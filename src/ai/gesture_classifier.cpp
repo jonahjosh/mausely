@@ -28,7 +28,8 @@ bool GestureClassifier::load(const std::wstring& modelPath, std::string* error) 
 }
 
 bool GestureClassifier::classify(const FeatureVector& features, PoseProbs& probs) {
-    if (!model_.run({features.data()}, {{1, kNumFeatures}}, out_, &lastError_)) return false;
+    static constexpr int64_t kShape[] = {1, kNumFeatures};
+    if (!model_.run1(features.data(), kShape, 2, out_, &lastError_)) return false;
     for (int i = 0; i < kNumPoses; ++i) probs[i] = out_[0].data[i];
     return true;
 }

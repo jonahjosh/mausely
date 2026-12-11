@@ -2,6 +2,8 @@
 
 #include <windows.h>
 
+#include <cstring>
+
 #include <onnxruntime_c_api.h>
 
 #include "core/log.h"
@@ -63,10 +65,18 @@ OrtModel::~OrtModel() { release(); }
 
 void OrtModel::release() {
     const OrtApi* api = OrtRuntime::instance().api();
+    if (api) {
+        for (OrtValue*& v : inValues_)
+            if (v) api->ReleaseValue(v);
+        for (OrtValue*& v : outValues_)
+            if (v) api->ReleaseValue(v);
+    }
     if (api && session_) api->ReleaseSession(session_);
     if (api && memInfo_) api->ReleaseMemoryInfo(memInfo_);
     session_ = nullptr;
     memInfo_ = nullptr;
+    inValues_.clear();
+    outValues_.clear();
     inputs_.clear();
     outputs_.clear();
     inputNames_.clear();
@@ -140,6 +150,8 @@ bool OrtModel::loadSession(const std::wstring& path, int intraOpThreads, std::st
     if (!check(api, api->SessionGetOutputCount(session_, &nOut), error, "OutputCount")) return false;
     inputs_.resize(nIn);
     outputs_.resize(nOut);
+    inValues_.assign(nIn, nullptr);
+    outValues_.assign(nOut, nullptr);
     for (size_t i = 0; i < nIn; ++i)
         if (!readInfo(true, i, inputs_[i])) return false;
     for (size_t i = 0; i < nOut; ++i)
@@ -159,63 +171,94 @@ bool OrtModel::run(const std::vector<const float*>& inputData,
                    const std::vector<std::vector<int64_t>>& inputShapes,
                    std::vector<Tensor>& outputs,
                    std::string* error) {
+    if (inputData.size() != inputShapes.size()) {
+        if (error) *error = "wrong number of inputs";
+        return false;
+    }
+    std::vector<const int64_t*> shapes(inputData.size());
+    std::vector<size_t> ranks(inputData.size());
+    for (size_t i = 0; i < inputData.size(); ++i) {
+        shapes[i] = inputShapes[i].data();
+        ranks[i] = inputShapes[i].size();
+    }
+    return runImpl(inputData.data(), shapes.data(), ranks.data(), inputData.size(), outputs, error);
+}
+
+bool OrtModel::run1(const float* input, const int64_t* shape, size_t rank, std::vector<Tensor>& outputs,
+                    std::string* error) {
+    const float* data[1] = {input};
+    const int64_t* shapes[1] = {shape};
+    const size_t ranks[1] = {rank};
+    return runImpl(data, shapes, ranks, 1, outputs, error);
+}
+
+bool OrtModel::runImpl(const float* const* inputData, const int64_t* const* inputShapes, const size_t* ranks,
+                       size_t inputCount, std::vector<Tensor>& outputs, std::string* error) {
     const OrtApi* api = OrtRuntime::instance().api();
     if (!session_) {
         if (error) *error = "model not loaded";
         return false;
     }
-    if (inputData.size() != inputs_.size() || inputShapes.size() != inputs_.size()) {
+    if (inputCount != inputs_.size()) {
         if (error) *error = "wrong number of inputs";
         return false;
     }
-
-    std::vector<OrtValue*> in(inputs_.size(), nullptr);
-    std::vector<OrtValue*> out(outputs_.size(), nullptr);
+    if (inValues_.size() != inputs_.size()) inValues_.assign(inputs_.size(), nullptr);
+    if (outValues_.size() != outputs_.size()) outValues_.assign(outputs_.size(), nullptr);
+    for (OrtValue*& v : inValues_) v = nullptr;
+    for (OrtValue*& v : outValues_) v = nullptr;
     auto releaseAll = [&] {
-        for (OrtValue* v : in)
-            if (v) api->ReleaseValue(v);
-        for (OrtValue* v : out)
-            if (v) api->ReleaseValue(v);
+        for (OrtValue*& v : inValues_)
+            if (v) {
+                api->ReleaseValue(v);
+                v = nullptr;
+            }
+        for (OrtValue*& v : outValues_)
+            if (v) {
+                api->ReleaseValue(v);
+                v = nullptr;
+            }
     };
 
-    for (size_t i = 0; i < in.size(); ++i) {
+    for (size_t i = 0; i < inputCount; ++i) {
         size_t count = 1;
-        for (int64_t d : inputShapes[i]) count *= static_cast<size_t>(d);
+        for (size_t d = 0; d < ranks[i]; ++d) count *= static_cast<size_t>(inputShapes[i][d]);
         OrtStatus* st = api->CreateTensorWithDataAsOrtValue(
-            memInfo_, const_cast<float*>(inputData[i]), count * sizeof(float), inputShapes[i].data(),
-            inputShapes[i].size(), ONNX_TENSOR_ELEMENT_DATA_TYPE_FLOAT, &in[i]);
+            memInfo_, const_cast<float*>(inputData[i]), count * sizeof(float), inputShapes[i], ranks[i],
+            ONNX_TENSOR_ELEMENT_DATA_TYPE_FLOAT, &inValues_[i]);
         if (!check(api, st, error, "CreateTensor")) {
             releaseAll();
             return false;
         }
     }
 
-    OrtStatus* st = api->Run(session_, nullptr, inputNames_.data(), in.data(), in.size(), outputNames_.data(),
-                             out.size(), out.data());
+    OrtStatus* st = api->Run(session_, nullptr, inputNames_.data(), inValues_.data(), inValues_.size(),
+                             outputNames_.data(), outValues_.size(), outValues_.data());
     if (!check(api, st, error, "Run")) {
         releaseAll();
         return false;
     }
 
-    outputs.resize(out.size());
-    for (size_t i = 0; i < out.size(); ++i) {
+    outputs.resize(outValues_.size());
+    for (size_t i = 0; i < outValues_.size(); ++i) {
         OrtTensorTypeAndShapeInfo* info = nullptr;
         size_t count = 0, dims = 0;
         float* data = nullptr;
-        bool good = check(api, api->GetTensorTypeAndShape(out[i], &info), error, "TypeAndShape") &&
+        bool good = check(api, api->GetTensorTypeAndShape(outValues_[i], &info), error, "TypeAndShape") &&
                     check(api, api->GetTensorShapeElementCount(info, &count), error, "ElementCount") &&
                     check(api, api->GetDimensionsCount(info, &dims), error, "Dims");
         if (good) {
             outputs[i].shape.resize(dims);
             good = check(api, api->GetDimensions(info, outputs[i].shape.data(), dims), error, "GetDimensions") &&
-                   check(api, api->GetTensorMutableData(out[i], reinterpret_cast<void**>(&data)), error, "Data");
+                   check(api, api->GetTensorMutableData(outValues_[i], reinterpret_cast<void**>(&data)), error, "Data");
         }
         if (info) api->ReleaseTensorTypeAndShapeInfo(info);
         if (!good) {
             releaseAll();
             return false;
         }
-        outputs[i].data.assign(data, data + count);
+        outputs[i].data.resize(count);
+        if (count) std::memcpy(outputs[i].data.data(), data, count * sizeof(float));
     }
     releaseAll();
     return true;

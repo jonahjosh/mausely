@@ -95,7 +95,8 @@ std::vector<PalmDetection> PalmDetector::detect(const Frame& frame, float scoreT
     if (!model_.loaded() || frame.empty()) return dets;
 
     Letterbox lb = letterboxToTensor(frame, kInputSize, input_.data());
-    if (!model_.run({input_.data()}, {{1, kInputSize, kInputSize, 3}}, outputs_, &lastError_)) return dets;
+    static constexpr int64_t kShape[] = {1, kInputSize, kInputSize, 3};
+    if (!model_.run1(input_.data(), kShape, 4, outputs_, &lastError_)) return dets;
 
     const float* reg = outputs_[regIndex_].data.data();
     const float* scores = outputs_[scoreIndex_].data.data();

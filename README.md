@@ -7,13 +7,14 @@
 <p align="center">
   <b>Control your computer with hand gestures using any webcam.</b><br>
   A free, open-source, touchless <b>virtual mouse</b> written in C++ with on-device AI hand tracking.<br>
-  Runs fully offline on the CPU, and needs only about 8 ms per frame even on a 2012 laptop.
+  Runs fully offline on the CPU. The original 0.1.0 build needed only about 8 ms per frame even on a
+  2012 laptop.
 </p>
 
 <p align="center">
-  <a href="https://github.com/mahdidigitalx-oss/mausely/actions/workflows/ci.yml"><img src="https://github.com/mahdidigitalx-oss/mausely/actions/workflows/ci.yml/badge.svg" alt="CI status"></a>
-  <a href="https://github.com/mahdidigitalx-oss/mausely/releases/latest"><img src="https://img.shields.io/github/v/release/mahdidigitalx-oss/mausely?label=download&color=2ea44f" alt="Latest release"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/github/license/mahdidigitalx-oss/mausely?color=blue" alt="MIT license"></a>
+  <a href="https://github.com/jonahjosh/mausely/actions/workflows/ci.yml"><img src="https://github.com/jonahjosh/mausely/actions/workflows/ci.yml/badge.svg" alt="CI status"></a>
+  <a href="https://github.com/jonahjosh/mausely/releases/latest"><img src="https://img.shields.io/github/v/release/jonahjosh/mausely?label=download&color=2ea44f" alt="Latest release"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/github/license/jonahjosh/mausely?color=blue" alt="MIT license"></a>
   <img src="https://img.shields.io/badge/platform-Windows%2010%20%7C%2011-0078D6?logo=windows" alt="Windows 10 and 11">
   <img src="https://img.shields.io/badge/C%2B%2B-20-00599C?logo=cplusplus" alt="C++20">
   <img src="https://img.shields.io/badge/AI-ONNX%20Runtime-5C2D91" alt="ONNX Runtime">
@@ -26,7 +27,7 @@
   <a href="#-how-it-works">How it works</a> ·
   <a href="#-build-from-source">Build</a> ·
   <a href="#-faq">FAQ</a> ·
-  <a href="https://mahdidigitalx-oss.github.io/mausely/">Website</a>
+  <a href="https://jonahjosh.github.io/mausely/">Website</a>
 </p>
 
 ---
@@ -37,11 +38,17 @@ want **touchless computer control** for accessibility, presentations, kitchens a
 controlling a PC from the sofa. It is also a clean reference project for **real-time hand gesture
 recognition in C++** with MediaPipe models and ONNX Runtime.
 
+> **Community-maintained fork.** Mausely 0.2.0 is a fork of the original
+> [Mausely project](https://github.com/mahdidigitalx-oss/mausely) by mahdidigitalx-oss, focused on
+> lower CPU and memory use and automated releases. The original author and project remain credited
+> throughout this documentation.
+
 ## ✨ Highlights
 
 - **Works with any webcam.** No depth camera, Leap Motion or special hardware needed.
-- **Real-time and lightweight.** Native C++20 with no Python at run time. On a 2012 i7 laptop the
-  hand is tracked in about 8 ms per frame, and the gesture AI and smoothing together take under 0.2 ms.
+- **Real-time and lightweight.** Native C++20 with no Python at run time. On the reference 2012 i7
+  laptop, the original 0.1.0 build tracked the hand in about 8 ms per frame, and the gesture AI and
+  smoothing together took under 0.2 ms. The 0.2.0 fork cuts background CPU and memory use further.
 - **Seven mouse actions:** move, left click, double click, drag and drop, right click, vertical and
   horizontal scroll, and pause/resume.
 - **Custom AI for accuracy and a steady cursor:**
@@ -61,9 +68,30 @@ recognition in C++** with MediaPipe models and ONNX Runtime.
 - **Safe defaults.** The app starts paused. `Ctrl+Alt+M` toggles control at any time, and buttons are
   released automatically when the hand leaves the frame.
 
+## 🆕 What's new in 0.2.0
+
+- **No per-frame full-frame copy.** The capture and processing path no longer duplicates the whole
+  frame in memory for every update.
+- **640×480 default capture.** This is the closest native camera mode for most webcams. The hand
+  models only need 192/224 px inputs, so a higher capture resolution adds work without improving
+  tracking.
+- **Calmer dashboard.** Dashboard rendering is capped at 30 fps and paused while the window is
+  minimized.
+- **Responsive startup.** The dashboard appears immediately while the ONNX models load in the
+  background, so a slow PC is not stuck on a blank screen.
+- **Idle search throttling.** After 2 seconds without a hand, Mausely searches for a hand less often
+  to save battery.
+- **Smaller, faster release builds.** Release builds use leaner compiler and linker flags.
+- **Automated releases.** A tag-driven GitHub Actions workflow publishes the portable
+  `Mausely-x.y.z-win64.zip` and a SHA-256 checksum file.
+
+The 0.1.0 timings in [Performance](#-performance) are kept below and were measured on the original
+build, not on 0.2.0.
+
 ## 🚀 Download and quick start
 
-1. Download **`Mausely-x.y.z-win64.zip`** from the [latest release](https://github.com/mahdidigitalx-oss/mausely/releases/latest).
+1. Download **`Mausely-x.y.z-win64.zip`** from the [latest release](https://github.com/jonahjosh/mausely/releases/latest)
+   and verify it against `SHA256SUMS.txt`.
 2. Unzip it anywhere; no installation or admin rights are needed. Run **`mausely.exe`**.
 3. Show your open palm to the camera, then press **`Ctrl+Alt+M`** (or hold a fist for 1 second) to start
    controlling the mouse.
@@ -119,8 +147,11 @@ monitors). You can resize it in **Settings**, so small hand movements can cover 
 
 ## 📊 Performance
 
-These are the measured times on the reference machine: an Intel Core i7-3740QM (2012, 4 cores,
-no AVX2) with a built-in 720p webcam, running on the CPU only.
+These are the measured times from the original 0.1.0 build on the reference machine: an Intel Core
+i7-3740QM (2012, 4 cores, no AVX2), CPU only.
+
+Mausely 0.2.0 defaults to 640×480 capture — the closest native camera mode — because the hand models
+only need 192/224 px inputs. Higher capture resolution adds work without improving tracking.
 
 | Pipeline stage | Time per frame (p50) |
 |---|---|
@@ -205,7 +236,7 @@ CI with GCC ([w64devkit](https://github.com/skeeto/w64devkit), which is portable
 rights) and with MSVC 2022.
 
 ```bash
-git clone https://github.com/mahdidigitalx-oss/mausely.git
+git clone https://github.com/jonahjosh/mausely.git
 cd mausely
 cmake --preset default
 cmake --build build
@@ -221,6 +252,7 @@ To build a portable release zip, run `powershell -File scripts\package.ps1`.
 
 | Option | Description |
 |---|---|
+| `--version` | Print the version and exit |
 | `--camera N` | Use camera number N |
 | `--image photo.jpg` | Use a still image instead of the webcam (testing, demos) |
 | `--benchmark N` | Process N frames headless and print timing statistics; never moves the mouse |
@@ -266,7 +298,7 @@ No. Everything runs on the CPU with a normal webcam, fully offline. It was devel
 <summary><b>How is this different from Python/OpenCV "virtual mouse" scripts?</b></summary>
 
 Mausely is a native C++ application, not a script:
-- It runs about 8 ms per frame with no Python at run time.
+- The original 0.1.0 build ran about 8 ms per frame with no Python at run time.
 - A learned smoother gives a steady cursor.
 - Clicks don't move the pointer, thanks to click rewind and palm-centre tracking.
 - It supports drag, double click, right click and horizontal scroll.
@@ -310,12 +342,13 @@ Ideas and pull requests are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md).
 ## 🤝 Contributing
 
 Bug reports with the output of `mausely.exe --benchmark 300` and your camera model help the most.
-[Open an issue](https://github.com/mahdidigitalx-oss/mausely/issues) or read the
+[Open an issue](https://github.com/jonahjosh/mausely/issues) or read the
 [contributing guide](CONTRIBUTING.md) for build, test and training instructions.
 
 ## 📄 License and credits
 
-Mausely is released under the **[MIT License](LICENSE)**. © 2026 mahdidigitalx-oss and Mausely contributors.
+Mausely is released under the **[MIT License](LICENSE)**. © 2026 mahdidigitalx-oss and Mausely
+contributors. The 0.2.0 community fork is maintained by [jonahjosh](https://github.com/jonahjosh).
 
 Mausely builds on excellent open-source work:
 - The hand palm detection and landmark models are Google's [MediaPipe](https://github.com/google-ai-edge/mediapipe)

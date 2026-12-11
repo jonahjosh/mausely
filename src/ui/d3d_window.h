@@ -31,6 +31,8 @@ public:
     ID3D11Device* device() const { return device_; }
     ID3D11DeviceContext* context() const { return context_; }
     float dpiScale() const { return dpiScale_; }
+    bool isMinimized() const { return IsIconic(hwnd_) != FALSE; }
+    bool isOccluded() const { return occluded_; }
 
     std::function<void(int id)> onHotkey;
 

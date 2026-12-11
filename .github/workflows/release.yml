@@ -1,0 +1,271 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Tag to release (for example v0.2.0). Defaults to the selected ref when empty."
+        required: false
+        default: ""
+        type: string
+
+permissions:
+  contents: write
+
+# Queue releases instead of cancelling one that is already publishing.
+concurrency:
+  group: release-${{ inputs.tag || github.ref_name }}
+  cancel-in-progress: false
+
+env:
+  # workflow_dispatch inputs are empty for tag pushes, so fall back to the ref.
+  RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
+
+jobs:
+  release:
+    name: Windows x64 portable
+    runs-on: windows-2022
+    timeout-minutes: 90
+    steps:
+      - name: Check out the release tag
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+
+      - name: Verify tag matches project version
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $tag = "$env:RELEASE_TAG".Trim()
+          if ([string]::IsNullOrWhiteSpace($tag)) {
+            throw "No release tag was provided."
+          }
+          if ($tag -notmatch '^v') {
+            throw "Release tag '$tag' must start with 'v' (for example v0.2.0). Push a v* tag or set the workflow_dispatch tag input."
+          }
+
+          $cmakeText = Get-Content -LiteralPath "CMakeLists.txt" -Raw -Encoding utf8
+          $match = [regex]::Match(
+            $cmakeText,
+            'project\s*\(\s*mausely\s+VERSION\s+(?<version>[0-9]+\.[0-9]+\.[0-9]+)(?=\s|\))',
+            [System.Text.RegularExpressions.RegexOptions]::IgnoreCase)
+          if (-not $match.Success) {
+            throw "Could not find 'project(mausely VERSION x.y.z)' in CMakeLists.txt."
+          }
+
+          $version = $match.Groups["version"].Value
+          $tagVersion = $tag.Substring(1)
+          if ($tagVersion -ne $version) {
+            throw "Release tag '$tag' implies version '$tagVersion', but CMakeLists.txt declares project VERSION '$version'. Update the project version (and CHANGELOG.md), commit, and re-tag."
+          }
+
+          "RELEASE_TAG=$tag" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          "RELEASE_VERSION=$version" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          Write-Host "Releasing Mausely $version from tag $tag."
+
+      - name: Cache third-party dependencies
+        uses: actions/cache@v4
+        with:
+          path: .deps
+          key: deps-${{ hashFiles('cmake/*.cmake') }}
+
+      - name: Install w64devkit
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $ProgressPreference = "SilentlyContinue"
+          $url = "https://github.com/skeeto/w64devkit/releases/download/v2.10.0/w64devkit-x64-2.10.0.7z.exe"
+          Invoke-WebRequest -Uri $url -OutFile w64devkit.exe
+
+          & .\w64devkit.exe "-o$env:RUNNER_TEMP" -y | Out-Null
+          if ($LASTEXITCODE -ne 0) {
+            throw "w64devkit extraction failed with exit code $LASTEXITCODE."
+          }
+
+          $bin = Join-Path $env:RUNNER_TEMP "w64devkit\bin"
+          if (-not (Test-Path -LiteralPath (Join-Path $bin "gcc.exe") -PathType Leaf)) {
+            throw "w64devkit did not extract gcc.exe to $bin."
+          }
+          $bin | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+
+      - name: Configure (GCC)
+        shell: pwsh
+        env:
+          CC: gcc
+          CXX: g++
+        run: |
+          $ErrorActionPreference = "Stop"
+          cmake --preset default
+          if ($LASTEXITCODE -ne 0) {
+            throw "CMake configure failed with exit code $LASTEXITCODE."
+          }
+
+      - name: Build
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          cmake --build build
+          if ($LASTEXITCODE -ne 0) {
+            throw "CMake build failed with exit code $LASTEXITCODE."
+          }
+
+      - name: Test
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          ctest --test-dir build --output-on-failure
+          if ($LASTEXITCODE -ne 0) {
+            throw "Tests failed with exit code $LASTEXITCODE."
+          }
+
+      - name: Smoke test (benchmark on a real photo)
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $exe = Join-Path (Get-Location) "build\bin\mausely.exe"
+          $image = Join-Path (Get-Location) ".deps\testimages\victory.jpg"
+          foreach ($required in @($exe, $image)) {
+            if (-not (Test-Path -LiteralPath $required -PathType Leaf)) {
+              throw "Smoke test input is missing: $required"
+            }
+          }
+
+          $stdout = Join-Path $env:RUNNER_TEMP "mausely-smoke.stdout.txt"
+          $stderr = Join-Path $env:RUNNER_TEMP "mausely-smoke.stderr.txt"
+          Remove-Item -LiteralPath $stdout, $stderr -Force -ErrorAction SilentlyContinue
+
+          $process = Start-Process -FilePath $exe `
+            -ArgumentList @("--image", $image, "--benchmark", "60") `
+            -NoNewWindow -Wait -PassThru `
+            -RedirectStandardOutput $stdout -RedirectStandardError $stderr
+
+          if (Test-Path -LiteralPath $stdout) { Get-Content -LiteralPath $stdout }
+          if (Test-Path -LiteralPath $stderr) { Get-Content -LiteralPath $stderr }
+          if ($process.ExitCode -ne 0) {
+            throw "mausely.exe smoke test failed with exit code $($process.ExitCode)."
+          }
+
+      - name: Package portable zip
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          pwsh -NoProfile -NoLogo -File scripts/package.ps1 -SkipBuild -Version $env:RELEASE_VERSION
+          if ($LASTEXITCODE -ne 0) {
+            throw "Packaging failed with exit code $LASTEXITCODE."
+          }
+
+      - name: Write SHA256SUMS.txt
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $version = $env:RELEASE_VERSION
+          $zipName = "Mausely-$version-win64.zip"
+          $dist = Join-Path (Get-Location) "dist"
+          $zipPath = Join-Path $dist $zipName
+          $sumsPath = Join-Path $dist "SHA256SUMS.txt"
+          if (-not (Test-Path -LiteralPath $zipPath -PathType Leaf)) {
+            throw "Expected release asset is missing: $zipPath"
+          }
+
+          $hash = (Get-FileHash -LiteralPath $zipPath -Algorithm SHA256).Hash.ToLowerInvariant()
+          $line = "$hash  $zipName"
+          [System.IO.File]::WriteAllText($sumsPath, "$line`n", [System.Text.UTF8Encoding]::new($false))
+          Write-Host $line
+
+      - name: Upload zip workflow artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: mausely-win64-release
+          path: dist/Mausely-*-win64.zip
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Extract release notes from CHANGELOG.md
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $version = $env:RELEASE_VERSION
+          $changelogPath = Join-Path (Get-Location) "CHANGELOG.md"
+          $notesPath = Join-Path (Get-Location) "release-notes.md"
+          $notes = ""
+
+          if (Test-Path -LiteralPath $changelogPath -PathType Leaf) {
+            $text = Get-Content -LiteralPath $changelogPath -Raw -Encoding utf8
+            $headings = [regex]::Matches($text, '(?m)^## \[([^\]]+)\]')
+            $start = $null
+            foreach ($heading in $headings) {
+              if ($heading.Groups[1].Value.Trim() -eq $version) {
+                $start = $heading
+                break
+              }
+            }
+
+            if ($null -ne $start) {
+              $end = $text.Length
+              foreach ($heading in $headings) {
+                if ($heading.Index -gt $start.Index) {
+                  $end = $heading.Index
+                  break
+                }
+              }
+              $notes = $text.Substring($start.Index, $end - $start.Index).Trim()
+            }
+          }
+
+          if ([string]::IsNullOrWhiteSpace($notes)) {
+            $notes = "Mausely $version`n`nSee CHANGELOG.md in the repository for details."
+          }
+
+          [System.IO.File]::WriteAllText($notesPath, "$notes`n", [System.Text.UTF8Encoding]::new($false))
+          Write-Host "Release notes:"
+          Write-Host $notes
+
+      - name: Publish GitHub release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $ErrorActionPreference = "Stop"
+          $tag = $env:RELEASE_TAG
+          $version = $env:RELEASE_VERSION
+          $dist = Join-Path (Get-Location) "dist"
+          $zipPath = Join-Path $dist "Mausely-$version-win64.zip"
+          $sumsPath = Join-Path $dist "SHA256SUMS.txt"
+          $notesPath = Join-Path (Get-Location) "release-notes.md"
+
+          foreach ($required in @($zipPath, $sumsPath, $notesPath)) {
+            if (-not (Test-Path -LiteralPath $required -PathType Leaf)) {
+              throw "Release input is missing: $required"
+            }
+          }
+
+          $releaseExists = $false
+          try {
+            gh release view $tag --json tagName 2>$null | Out-Null
+            $releaseExists = ($LASTEXITCODE -eq 0)
+          } catch {
+            $releaseExists = $false
+          }
+
+          if ($releaseExists) {
+            Write-Host "Release $tag already exists; refreshing notes and assets."
+            gh release upload $tag $zipPath $sumsPath --clobber
+            if ($LASTEXITCODE -ne 0) {
+              throw "gh release upload failed with exit code $LASTEXITCODE."
+            }
+            gh release edit $tag --title "Mausely $tag" --notes-file $notesPath
+            if ($LASTEXITCODE -ne 0) {
+              throw "gh release edit failed with exit code $LASTEXITCODE."
+            }
+          } else {
+            gh release create $tag $zipPath $sumsPath `
+              --title "Mausely $tag" `
+              --notes-file $notesPath `
+              --verify-tag
+            if ($LASTEXITCODE -ne 0) {
+              throw "gh release create failed with exit code $LASTEXITCODE."
+            }
+          }

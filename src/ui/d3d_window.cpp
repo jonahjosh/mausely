@@ -170,11 +170,13 @@ bool D3dWindow::beginFrame() {
         return false;
     }
     occluded_ = false;
-    if (IsIconic(hwnd_)) {
-        Sleep(30);
+    if (isMinimized()) {
+        Sleep(100);  // nothing visible: stay idle, the caller drains metrics separately
         return false;
     }
     if (resizeW_ && resizeH_) {
+        // ResizeBuffers fails while the back buffer is still bound.
+        context_->OMSetRenderTargets(0, nullptr, nullptr);
         releaseRenderTarget();
         swapChain_->ResizeBuffers(0, resizeW_, resizeH_, DXGI_FORMAT_UNKNOWN, 0);
         resizeW_ = resizeH_ = 0;
@@ -335,8 +337,12 @@ bool DynamicTexture::update(ID3D11Device* device, ID3D11DeviceContext* ctx, cons
     D3D11_MAPPED_SUBRESOURCE m;
     if (FAILED(ctx->Map(tex_, 0, D3D11_MAP_WRITE_DISCARD, 0, &m))) return false;
     const size_t row = static_cast<size_t>(width) * 4;
-    for (int y = 0; y < height; ++y)
-        std::memcpy(static_cast<unsigned char*>(m.pData) + y * m.RowPitch, bgra + y * row, row);
+    if (m.RowPitch == row) {
+        std::memcpy(m.pData, bgra, row * static_cast<size_t>(height));
+    } else {
+        for (int y = 0; y < height; ++y)
+            std::memcpy(static_cast<unsigned char*>(m.pData) + y * m.RowPitch, bgra + y * row, row);
+    }
     ctx->Unmap(tex_, 0);
     return true;
 }

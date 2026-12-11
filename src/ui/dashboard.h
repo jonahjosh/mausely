@@ -51,6 +51,7 @@ private:
     Snapshot snap_;
     DynamicTexture camTex_;
     std::vector<CameraInfo> cameras_;
+    std::vector<const char*> cameraNames_;  // points into cameras_, rebuilt when the list is enumerated
     bool camerasListed_ = false;
 
     // Rolling statistics (last 300 frames ~ 10 s).

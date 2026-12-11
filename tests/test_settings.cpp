@@ -61,5 +61,5 @@ TEST_CASE("unknown keys and junk lines are ignored") {
 TEST_CASE("missing file keeps defaults") {
     Settings r;
     CHECK_FALSE(loadSettings(tempFile(L"mausely_does_not_exist.ini"), r));
-    CHECK(r.captureWidth == 1280);
+    CHECK(r.captureWidth == 640);
 }

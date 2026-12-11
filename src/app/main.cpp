@@ -33,6 +33,7 @@ using namespace mausely;
 namespace {
 
 constexpr int kHotkeyToggle = 1;
+constexpr int64_t kUiFrameIntervalUs = 33'333;  // dashboard cap, ~30 fps like the camera
 
 struct Options {
     std::wstring image;
@@ -40,6 +41,7 @@ struct Options {
     int camera = -1;
     std::wstring screenshot;  // save the dashboard to this .bmp after a few seconds, then exit
     int tab = -1;             // dashboard tab to open first
+    bool showVersion = false;
 };
 
 Options parseArgs() {
@@ -53,6 +55,7 @@ Options parseArgs() {
         else if (a == L"--camera" && i + 1 < argc) o.camera = _wtoi(argv[++i]);
         else if (a == L"--screenshot" && i + 1 < argc) o.screenshot = argv[++i];
         else if (a == L"--tab" && i + 1 < argc) o.tab = _wtoi(argv[++i]);
+        else if (a == L"--version" || a == L"-V") o.showVersion = true;
     }
     LocalFree(argv);
     return o;
@@ -147,6 +150,15 @@ int runBenchmark(Pipeline& pipeline, const Settings& settings, const Options& op
 
 int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
     Options opt = parseArgs();
+    if (opt.showVersion) {
+        attachConsole();
+#ifdef MAUSELY_VERSION
+        std::printf("Mausely %s\n", MAUSELY_VERSION);
+#else
+        std::printf("Mausely\n");
+#endif
+        return 0;
+    }
     CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
     MFStartup(MF_VERSION, MFSTARTUP_NOSOCKET);
 
@@ -192,9 +204,16 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
         if (id == kHotkeyToggle) pipeline.toggleEnabled();
     };
 
+    if (!opt.screenshot.empty()) pipeline.setDryRun(true);  // never send input during screenshots
     auto startPipeline = [&] {
-        std::string e;
-        pipeline.start(settings, modelDir, makeFactory(opt), &e);
+        if (!opt.screenshot.empty()) {
+            // Screenshots need a fully loaded dashboard; a blocking start keeps
+            // the 4 s capture timer from firing while the models are still loading.
+            std::string e;
+            pipeline.start(settings, modelDir, makeFactory(opt), &e);
+        } else {
+            pipeline.startAsync(settings, modelDir, makeFactory(opt));
+        }
     };
     startPipeline();
     Dashboard dashboard(pipeline, settings, settingsPath, dataDir + L"recordings\\", [&] {
@@ -202,19 +221,30 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
         startPipeline();
     });
 
-    if (!opt.screenshot.empty()) {
-        pipeline.setDryRun(true);  // never sends input, so showing the "on" state is safe
-        pipeline.setEnabled(true);
-    }
+    if (!opt.screenshot.empty()) pipeline.setEnabled(true);  // show the "on" state
     if (opt.tab >= 0) dashboard.selectTab(opt.tab);
     const int64_t screenshotAt = Clock::nowUs() + 4000000;
+    int64_t lastMetricsUs = 0;
     while (win.pumpMessages()) {
+        if (win.isMinimized()) {
+            // No frame to draw: keep the pipeline metrics flowing at ~10 Hz and stay idle.
+            if (Clock::nowUs() - lastMetricsUs >= 100'000) {
+                dashboard.update(win);
+                lastMetricsUs = Clock::nowUs();
+            }
+            Sleep(100);
+            continue;
+        }
+        const int64_t frameStartUs = Clock::nowUs();
         dashboard.update(win);
-        if (!win.beginFrame()) continue;
+        if (!win.beginFrame()) continue;  // occluded; beginFrame already backed off
         dashboard.draw(win);
         const bool shoot = !opt.screenshot.empty() && Clock::nowUs() >= screenshotAt;
         win.endFrame(shoot ? opt.screenshot : std::wstring());
         if (shoot) break;
+        // Present(1) already waited for vblank; sleep out the rest of the 30 fps budget.
+        const int64_t remainUs = kUiFrameIntervalUs - (Clock::nowUs() - frameStartUs);
+        if (remainUs > 0) Sleep(static_cast<DWORD>(remainUs / 1000));
     }
 
     UnregisterHotKey(win.hwnd(), kHotkeyToggle);

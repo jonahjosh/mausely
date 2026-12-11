@@ -2,6 +2,30 @@
 
 All notable changes to Mausely are documented here. The project follows [Semantic Versioning](https://semver.org/).
 
+## [0.2.0] – 2026-12-11
+
+Community-maintained efficiency fork of Mausely, based on 0.1.0 by mahdidigitalx-oss.
+
+### Added
+- Tag-driven GitHub Actions release pipeline that builds the portable `Mausely-<version>-win64.zip`,
+  publishes it with a SHA-256 checksum file, and attaches both to the GitHub release.
+- The dashboard opens immediately while the ONNX models load on a background thread, so slow PCs are
+  no longer stuck behind a blank window at startup.
+- `--version` command-line option.
+- Documentation and branding for the community-maintained fork, with the original project and author
+  credited.
+
+### Changed
+- Default camera capture is now 640×480 (the closest native camera mode) instead of 720p. The hand
+  models only need 192/224 px inputs, so the lower resolution reduces CPU and memory use.
+- Dashboard rendering is capped at 30 fps and paused while the window is minimized.
+- Idle hand search is throttled after 2 seconds without a hand to reduce background work.
+- Release builds use smaller/faster compiler and linker flags.
+
+### Fixed
+- Removed the per-frame full-frame image copy from the capture/processing path, lowering CPU and
+  memory use while tracking.
+
 ## [0.1.0] – 2026-09-26
 
 First public release.

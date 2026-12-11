@@ -6,25 +6,25 @@
 <title>Mausely – Hand Gesture Mouse for Windows | Control Your PC with a Webcam</title>
 <meta name="description" content="Free, open-source AI hand gesture mouse for Windows. Control your PC with hand gestures and any webcam: move, click, drag and scroll. Offline, fast, written in C++.">
 <meta name="keywords" content="hand gesture mouse, virtual mouse, control mouse with hand gestures, webcam mouse, touchless mouse, hand tracking, gesture control Windows, air mouse, MediaPipe C++, ONNX Runtime, accessibility">
-<meta name="author" content="mahdidigitalx-oss">
+<meta name="author" content="jonahjosh">
 <meta name="robots" content="index, follow">
-<link rel="canonical" href="https://mahdidigitalx-oss.github.io/mausely/">
+<link rel="canonical" href="https://jonahjosh.github.io/mausely/">
 <link rel="icon" type="image/png" href="icon.png">
 <meta name="theme-color" content="#0f1116">
 
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Mausely">
 <meta property="og:title" content="Mausely – Control your mouse with hand gestures and any webcam">
-<meta property="og:description" content="Free, open-source, offline AI virtual mouse for Windows. Move, click, drag and scroll with your hand. About 8 ms per frame, even on old laptops.">
-<meta property="og:url" content="https://mahdidigitalx-oss.github.io/mausely/">
-<meta property="og:image" content="https://mahdidigitalx-oss.github.io/mausely/banner.jpg">
+<meta property="og:description" content="Free, open-source, offline AI virtual mouse for Windows. Move, click, drag and scroll with your hand. The original 0.1.0 build measured about 8 ms per frame, even on old laptops.">
+<meta property="og:url" content="https://jonahjosh.github.io/mausely/">
+<meta property="og:image" content="https://jonahjosh.github.io/mausely/banner.jpg">
 <meta property="og:image:width" content="1280">
 <meta property="og:image:height" content="640">
 <meta property="og:image:alt" content="Mausely dashboard tracking a hand through the webcam">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Mausely – AI hand gesture mouse for Windows">
 <meta name="twitter:description" content="Control your PC with hand gestures and any webcam. Free, open source, offline.">
-<meta name="twitter:image" content="https://mahdidigitalx-oss.github.io/mausely/banner.jpg">
+<meta name="twitter:image" content="https://jonahjosh.github.io/mausely/banner.jpg">
 
 <script type="application/ld+json">
 {
@@ -36,16 +36,16 @@
   "applicationCategory": "UtilitiesApplication",
   "applicationSubCategory": "Accessibility",
   "operatingSystem": "Windows 10, Windows 11",
-  "softwareVersion": "0.1.0",
+  "softwareVersion": "0.2.0",
   "license": "https://opensource.org/licenses/MIT",
   "isAccessibleForFree": true,
   "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
-  "downloadUrl": "https://github.com/mahdidigitalx-oss/mausely/releases/latest",
-  "codeRepository": "https://github.com/mahdidigitalx-oss/mausely",
+  "downloadUrl": "https://github.com/jonahjosh/mausely/releases/latest",
+  "codeRepository": "https://github.com/jonahjosh/mausely",
   "programmingLanguage": ["C++", "Python"],
-  "screenshot": "https://mahdidigitalx-oss.github.io/mausely/screenshots/dashboard-performance.jpg",
-  "image": "https://mahdidigitalx-oss.github.io/mausely/banner.jpg",
-  "author": { "@type": "Person", "name": "mahdidigitalx-oss", "url": "https://github.com/mahdidigitalx-oss" }
+  "screenshot": "https://jonahjosh.github.io/mausely/screenshots/dashboard-performance.jpg",
+  "image": "https://jonahjosh.github.io/mausely/banner.jpg",
+  "author": { "@type": "Person", "name": "jonahjosh", "url": "https://github.com/jonahjosh" }
 }
 </script>
 <script type="application/ld+json">
@@ -140,7 +140,7 @@ footer { border-top: 1px solid var(--border); padding: 32px 0 44px; color: var(-
       <a href="#features">Features</a>
       <a href="#gestures">Gestures</a>
       <a href="#faq">FAQ</a>
-      <a class="gh" href="https://github.com/mahdidigitalx-oss/mausely">GitHub</a>
+      <a class="gh" href="https://github.com/jonahjosh/mausely">GitHub</a>
     </nav>
   </div>
 </header>
@@ -151,10 +151,11 @@ footer { border-top: 1px solid var(--border); padding: 32px 0 44px; color: var(-
     <p class="lead">Mausely is a free, open-source AI <strong>hand gesture mouse for Windows</strong>. Move the pointer,
       click, drag and scroll with your hand, touch-free, offline, and fast enough for a 2012 laptop.</p>
     <div class="cta">
-      <a class="btn primary" href="https://github.com/mahdidigitalx-oss/mausely/releases/latest">⬇ Download for Windows</a>
-      <a class="btn" href="https://github.com/mahdidigitalx-oss/mausely">★ View on GitHub</a>
+      <a class="btn primary" href="https://github.com/jonahjosh/mausely/releases/latest">⬇ Download for Windows</a>
+      <a class="btn" href="https://github.com/jonahjosh/mausely">★ View on GitHub</a>
     </div>
-    <p class="note">Windows 10 / 11 · any webcam · no GPU, no internet, no installation · MIT license</p>
+    <p class="note">Version 0.2.0 · Windows 10 / 11 · any webcam · no GPU, no internet, no installation · MIT license</p>
+    <p class="note">Community-maintained efficiency fork of the <a href="https://github.com/mahdidigitalx-oss/mausely">original Mausely project</a> by mahdidigitalx-oss.</p>
     <div class="shot"><img src="screenshots/dashboard-performance.jpg" width="1582" height="903"
       alt="Mausely dashboard: webcam hand tracking with skeleton overlay, detected scroll gesture and latency statistics"></div>
   </div>
@@ -165,7 +166,7 @@ footer { border-top: 1px solid var(--border); padding: 32px 0 44px; color: var(-
       <p class="sub">Most webcam "virtual mouse" projects are Python scripts with a shaky cursor. Mausely is a native
         C++ app with its own small AI models for gesture recognition and pointer smoothing.</p>
       <div class="grid">
-        <div class="card"><h3>🖐️ Real-time hand tracking</h3><p>MediaPipe palm detection and 21-point hand landmarks run through ONNX Runtime on the CPU in about 8 ms per frame.</p></div>
+        <div class="card"><h3>🖐️ Real-time hand tracking</h3><p>MediaPipe palm detection and 21-point hand landmarks run through ONNX Runtime on the CPU in about 8 ms per frame (measured on the original 0.1.0 build).</p></div>
         <div class="card"><h3>🧠 Gesture AI</h3><p>A 7.5k-parameter neural network recognises move, pinch, right-click, scroll and fist poses. It works the same for left and right hands.</p></div>
         <div class="card"><h3>🎯 Steady, precise cursor</h3><p>A learned smoother removed 65% of cursor jitter in tests without adding lag, and click rewind stops a pinch from dragging the pointer off its target.</p></div>
         <div class="card"><h3>📊 Live statistics</h3><p>The dashboard shows per-stage timings (p50/p95), end-to-end latency, CPU usage, jitter before and after smoothing, and gesture probabilities.</p></div>
@@ -199,7 +200,7 @@ footer { border-top: 1px solid var(--border); padding: 32px 0 44px; color: var(-
   <section id="performance">
     <div class="wrap">
       <h2>Fast on old hardware</h2>
-      <p class="sub">Measured on an Intel Core i7-3740QM (2012, no AVX2) with a built-in 720p webcam, CPU only.</p>
+      <p class="sub">Measured on the original 0.1.0 build: Intel Core i7-3740QM (2012, no AVX2), CPU only. Mausely 0.2.0 defaults to 640×480 capture — the closest native camera mode — because the hand models only need 192/224 px inputs.</p>
       <div class="stats">
         <div class="stat"><b>~7.5 ms</b><span>frame arrival → mouse event (p50)</span></div>
         <div class="stat"><b>0.06 ms</b><span>gesture AI per frame</span></div>
@@ -224,12 +225,12 @@ footer { border-top: 1px solid var(--border); padding: 32px 0 44px; color: var(-
     <div class="wrap">
       <h2>Get started in a minute</h2>
       <ol class="steps">
-        <li>Download <code>Mausely-x.y.z-win64.zip</code> from the <a href="https://github.com/mahdidigitalx-oss/mausely/releases/latest">latest release</a>.</li>
+        <li>Download Mausely 0.2.0 (<code>Mausely-0.2.0-win64.zip</code>) from the <a href="https://github.com/jonahjosh/mausely/releases/latest">latest release</a> and verify it with the included SHA-256 checksum.</li>
         <li>Unzip it anywhere and run <code>mausely.exe</code>. No installer and no admin rights needed.</li>
         <li>Show your open palm to the webcam and press <code>Ctrl+Alt+M</code>.</li>
       </ol>
       <p class="sub">Requires the <a href="https://aka.ms/vs/17/release/vc_redist.x64.exe">Microsoft Visual C++ Redistributable (x64)</a>, which most PCs already have.
-        Developers can <a href="https://github.com/mahdidigitalx-oss/mausely#-build-from-source">build from source</a> with CMake and any C++20 compiler.</p>
+        Developers can <a href="https://github.com/jonahjosh/mausely#-build-from-source">build from source</a> with CMake and any C++20 compiler.</p>
     </div>
   </section>
 
@@ -252,11 +253,11 @@ footer { border-top: 1px solid var(--border); padding: 32px 0 44px; color: var(-
 
 <footer>
   <div class="wrap">
-    <p>Mausely © 2026 mahdidigitalx-oss and contributors · <a href="https://github.com/mahdidigitalx-oss/mausely/blob/main/LICENSE">MIT License</a> ·
-      <a href="https://github.com/mahdidigitalx-oss/mausely">Source code</a> ·
-      <a href="https://github.com/mahdidigitalx-oss/mausely/issues">Report an issue</a></p>
+    <p>Mausely © 2026 <a href="https://github.com/mahdidigitalx-oss">mahdidigitalx-oss</a> and contributors; 0.2.0 efficiency fork maintained by <a href="https://github.com/jonahjosh">jonahjosh</a> · <a href="https://github.com/jonahjosh/mausely/blob/main/LICENSE">MIT License</a> ·
+      <a href="https://github.com/jonahjosh/mausely">Source code</a> ·
+      <a href="https://github.com/jonahjosh/mausely/issues">Report an issue</a></p>
     <p>Hand tracking models © Google (MediaPipe, Apache-2.0), ONNX conversion by OpenCV Zoo. Built with ONNX Runtime, Dear ImGui and ImPlot.
-      See <a href="https://github.com/mahdidigitalx-oss/mausely/blob/main/THIRD_PARTY_NOTICES.md">third-party notices</a>.</p>
+      See <a href="https://github.com/jonahjosh/mausely/blob/main/THIRD_PARTY_NOTICES.md">third-party notices</a>.</p>
   </div>
 </footer>
 </body>

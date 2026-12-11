@@ -3,6 +3,10 @@
 Thanks for helping make hands-free computer control better! Bug reports, gesture ideas,
 performance numbers from different PCs and pull requests are all welcome.
 
+Mausely 0.2.0 is a community-maintained efficiency fork of the
+[original project](https://github.com/mahdidigitalx-oss/mausely) by mahdidigitalx-oss. Fork-specific
+issues and pull requests belong here; the original author and project remain credited.
+
 ## Reporting a problem
 
 Please include:
@@ -25,6 +29,7 @@ and MSVC 2022. The first configure downloads pinned, hash-checked dependencies i
 
 Useful switches while developing:
 
+- `mausely.exe --version` prints the version and exits.
 - `mausely.exe --image some_hand.jpg` runs the whole pipeline on a still photo.
 - `mausely.exe --benchmark 300` prints timings and never moves the mouse.
 - `mausely.exe --image some_hand.jpg --screenshot out.bmp --tab 1` renders the dashboard to a file.
